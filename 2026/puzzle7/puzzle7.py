@@ -12,68 +12,56 @@ D is between E and B
 """
 from collections import defaultdict
 
+# Define system of equations and solve
+
+from sympy import Eq, linsolve, symbols
+
 with open("./input.txt", "r") as input:
-    # nodename: dict{type: list of }
-    nodes = defaultdict(lambda: defaultdict(list))
 
-    # Build the nodes dict
+    x_eqns = []
+    y_eqns = []
+
+    x_symbs = set()
+    y_symbs = set()
+
     for line in input:
-        node_name, rest = (part.strip() for part in line.split("is"))
-  
-        # find out what type of node it is
-        rest = [part.strip() for part in rest.split(" ")]
+        line = line.strip().split(" ")
 
-        if "at" in rest: # exact coords
-            nodes[node_name] = ("direct", *tuple(rest[-1].split(",")))
-        elif "from" in rest: # relative coords
-            if node_name not in nodes or nodes[node_name] != "direct": 
-                nodes[node_name] = ("relative", *tuple(rest[-3].split(",")), rest[-1])
-        elif "between" in rest: # between coords
-            left, right = rest[-3], rest[-1]
-            if node_name not in nodes or nodes[node_name][0] != "direct": 
-                nodes[node_name] = ("between", left, right)
-            if left not in nodes or :
-                nodes[left] = ("left", node_name, right)
-            if right not in nodes:
-                nodes[right] = ("right", left, node_name)
-
-    seen_nodes = set()
-
-
-    # we need to store all the rules of between, left, relative, right, and just go through them all
-
-    # Takes node name (e.g: shovel, A, B, etc)
-    def find_node_coords(node_title: str) -> tuple[str,str]:
-        if node_title in seen_nodes and nodes[node_title][0] != "direct":
-            raise ValueError("Loop found")
-        seen_nodes.add(node_title)
-
-        print(node_title)
-        node_coords = nodes[node_title]
-        print(node_coords)
         
-        match node_coords[0]:
-            case "direct":
-                return tuple(node_coords[1:])
-            case "relative":
-                rel_node_coords = find_node_coords(node_coords[-1])
-                return (str(int(rel_node_coords[0]) + int(node_coords[1])), str(int(rel_node_coords[1]) + int(node_coords[2])))
-            case "between":
-                node_1 = find_node_coords(node_coords[1])
-                node_2 = find_node_coords(node_coords[2])
-                return (str((int(node_1[0]) + int(node_2[0])) // 2), str((int(node_1[1]) + int(node_2[1])) // 2))
-            case "left":
-                middle = find_node_coords(node_coords[1])
-                right = find_node_coords(node_coords[2])  
-                return (str(int(middle[0])*2 - int(right[0])), str((int(middle[1])*2 - int(right[1]))))
-            case "right":
-                middle = find_node_coords(node_coords[2])
-                left = find_node_coords(node_coords[1])  
-                return (str(int(middle[0])*2 - int(left[0])), str((int(middle[1])*2 - int(left[1]))))
-            case _:
-                raise ValueError("Should not be possible")
+        x_symb, y_symb = symbols(f"{line[0]}_x {line[0]}_y")
 
-    # print(find_node_coords("SHOVEL"))
-    print(find_node_coords(("X"))) #
-    # problem is X is relative to Y, okay find Y but Y is not in dict
-    # however D is between Y and Z, so if we know D and Z, we cna find Y
+        x_symbs.add(x_symb)
+        y_symbs.add(y_symb)
+
+        if "at" in line:
+            x_coord, y_coord = tuple(int(coord) for coord in line[-1].split(","))
+            x_eqns.append(Eq(x_symb, x_coord))
+            y_eqns.append(Eq(y_symb, y_coord))
+        elif "from" in line:
+            rel_x_symb, rel_y_symb = symbols(f"{line[-1]}_x {line[-1]}_y")
+            x_symbs.add(rel_x_symb)
+            y_symbs.add(rel_y_symb)
+            x_diff, y_diff = (int(coord) for coord in line[-3].split(","))
+            x_eqns.append(Eq(x_symb - rel_x_symb, x_diff))
+            y_eqns.append(Eq(y_symb - rel_y_symb, y_diff))
+        elif "between" in line:
+            left_x, left_y = symbols(f"{line[-3]}_x {line[-3]}_y")
+            right_x, right_y = symbols(f"{line[-1]}_x {line[-1]}_y")
+            x_symbs.update([left_x, right_x])
+            y_symbs.update([left_y, right_y])
+            x_eqns.append(Eq(2*x_symb - left_x - right_x, 0))
+            y_eqns.append(Eq(2*y_symb - left_y - right_y, 0))
+
+    x_symbs = list(x_symbs)
+    y_symbs = list(y_symbs)
+
+    SHOVEL_symb_x, SHOVEL_symb_y = symbols("SHOVEL_x SHOVEL_y")
+    X_symb_x, X_symb_y = symbols("X_x X_y")
+
+
+    # Solve x and y
+    sols_x = list(linsolve(x_eqns, x_symbs))[0]
+    sols_y = list(linsolve(y_eqns, y_symbs))[0]
+
+    print(f"{sols_x[x_symbs.index(X_symb_x)]}, {sols_y[y_symbs.index(X_symb_y)]}")
+
